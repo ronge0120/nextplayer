@@ -92,7 +92,14 @@ internal fun PlaylistListScreenContent(
             runCatching {
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: error("保存先を開けませんでした")
-                output.use { it.write(Base64.decode(payload, Base64.DEFAULT)) }
+                output.use {
+                    it.write(
+                        Base64.decode(
+                            payload,
+                            Base64.DEFAULT,
+                        ),
+                    )
+                }
             }.onFailure {
                 android.widget.Toast.makeText(
                     context,
