@@ -44,11 +44,17 @@ class M3UPlaylistMatcherTest {
         )
 
         assertEquals(
-            listOf("content://local/second", "content://local/first"),
+            listOf(
+                "content://local/second",
+                "content://local/first",
+            ),
             matched.items.map { it.uri },
         )
         assertEquals(
-            listOf("Second", "First"),
+            listOf(
+                "Second",
+                "First",
+            ),
             matched.items.map { it.title },
         )
         assertEquals(
@@ -144,10 +150,7 @@ class M3UPlaylistMatcherTest {
         groupTitle = groupTitle,
     )
 
-    private fun video(
-        uri: String,
-        name: String,
-    ) = Video(
+    private fun video(uri: String, name: String) = Video(
         id = uri.hashCode().toLong(),
         path = "/local/$name",
         uriString = uri,
