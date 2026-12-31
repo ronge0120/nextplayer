@@ -212,7 +212,10 @@ class PlaylistListViewModel(
                 stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
                 val message = error.message?.takeIf(String::isNotBlank)
                     ?: systemService.getString(R.string.playlist_save_failed)
-                systemService.showToast(text = message, Toast.LENGTH_SHORT)
+                systemService.showToast(
+                    text = message,
+                    duration = Toast.LENGTH_SHORT,
+                )
             }
         }
     }
@@ -277,7 +280,10 @@ class PlaylistListViewModel(
                 stateInternal.update {
                     it.copy(
                         saveActionState = ActionState.Failed(
-                            value = Error(message, error),
+                            value = Error(
+                                message,
+                                error,
+                            ),
                         ),
                     )
                 }
@@ -288,7 +294,10 @@ class PlaylistListViewModel(
                         saveActionState = ActionState.Idle,
                     )
                 }
-                systemService.showToast(text = message, Toast.LENGTH_SHORT)
+                systemService.showToast(
+                    text = message,
+                    duration = Toast.LENGTH_SHORT,
+                )
             }
         }
     }
