@@ -9,6 +9,7 @@ import dev.anilbeesetti.nextplayer.core.data.playlist.M3UDocumentPermissionManag
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UParser
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
 import dev.anilbeesetti.nextplayer.core.data.playlist.PersistedM3UGrant
+import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
 import dev.anilbeesetti.nextplayer.core.media.sync.MediaSynchronizer
 import dev.anilbeesetti.nextplayer.core.model.M3UPlaylist
@@ -34,6 +35,7 @@ import org.koin.core.annotation.KoinViewModel
 @KoinViewModel
 class PlaylistListViewModel(
     private val playlistRepository: PlaylistRepository,
+    private val mediaRepository: MediaRepository,
     private val m3uParser: M3UParser,
     private val documentPermissionManager: M3UDocumentPermissionManager,
     private val mediaSynchronizer: MediaSynchronizer,
@@ -144,8 +146,18 @@ class PlaylistListViewModel(
                             val safeName = playlist.name.map { character ->
                                 if (character in "\\/:*?\"<>|") '_' else character
                             }.joinToString("").ifBlank { "playlist-${playlist.id}" }
+                            val playlistWithDisplayTitles = playlist.copy(
+                                items = playlist.items.map { item ->
+                                    val title = item.title?.takeIf(String::isNotBlank)
+                                        ?: mediaRepository.getVideoByUri(item.uri)?.displayName
+                                    if (title == null) item else item.copy(title = title)
+                                },
+                            )
                             zip.putNextEntry(ZipEntry("${playlist.id}_$safeName.m3u"))
-                            zip.write(M3UWriter.write(playlist).toByteArray(Charsets.UTF_8))
+                            zip.write(
+                                M3UWriter.write(playlistWithDisplayTitles)
+                                    .toByteArray(Charsets.UTF_8),
+                            )
                             zip.closeEntry()
                         }
                     }
