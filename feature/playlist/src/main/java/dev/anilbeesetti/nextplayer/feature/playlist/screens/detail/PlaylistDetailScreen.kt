@@ -130,7 +130,7 @@ internal fun PlaylistDetailScreenContent(
                             id = item.id,
                             position = item.position,
                             uri = item.uri,
-                            title = item.title,
+                            title = item.displayTitle,
                             tvgLogo = item.tvgLogo,
                             duration = item.duration,
                             groupTitle = item.groupTitle,
