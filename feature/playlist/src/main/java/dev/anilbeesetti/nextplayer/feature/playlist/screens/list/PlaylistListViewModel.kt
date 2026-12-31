@@ -190,7 +190,13 @@ class PlaylistListViewModel(
         linkedCreationJob = viewModelScope.launch {
             stateInternal.update { it.copy(saveActionState = ActionState.Running) }
             try {
-                val playlist = m3uParser.parseUri(uri = uri).getOrThrow()
+                val parsedPlaylist = m3uParser.parseUri(uri = uri).getOrThrow()
+                val playlist = parsedPlaylist.matchLocalVideos(
+                    videos = mediaRepository.fetchVideos(),
+                )
+                require(playlist.items.isNotEmpty()) {
+                    "No M3U entries matched local video names"
+                }
                 val playlistId = playlistRepository.createLocalFromM3U(playlist)
                 stateInternal.update {
                     it.copy(
