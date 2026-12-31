@@ -1,6 +1,8 @@
 package dev.anilbeesetti.nextplayer.feature.playlist.screens.detail
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -69,7 +72,10 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
+import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
 import dev.anilbeesetti.nextplayer.core.model.Playlist
+import dev.anilbeesetti.nextplayer.core.model.PlaylistRecord
+import dev.anilbeesetti.nextplayer.core.model.PlaylistItemRecord
 import dev.anilbeesetti.nextplayer.core.model.PlaylistItem
 import dev.anilbeesetti.nextplayer.core.model.PlaylistType
 import dev.anilbeesetti.nextplayer.core.ui.R
@@ -105,10 +111,47 @@ internal fun PlaylistDetailScreenContent(
     state: PlaylistDetailUiState,
     onAction: (PlaylistDetailUiAction) -> Unit = {},
 ) {
-    val isTv = LocalContext.current.isTelevision
+    val context = LocalContext.current
+    val isTv = context.isTelevision
     val playlist = (state.playlistDataState as? DataState.Success)?.value
     val playlistItems = playlist?.items.orEmpty()
     val playbackStart = playlist?.lastPlayedItem ?: playlistItems.firstOrNull()
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl"),
+    ) { uri ->
+        if (uri != null && playlist != null) {
+            runCatching {
+                val record = PlaylistRecord(
+                    id = playlist.id,
+                    name = playlist.name,
+                    type = playlist.type,
+                    source = playlist.source,
+                    items = playlist.items.map { item ->
+                        PlaylistItemRecord(
+                            id = item.id,
+                            position = item.position,
+                            uri = item.uri,
+                            title = item.title,
+                            tvgLogo = item.tvgLogo,
+                            duration = item.duration,
+                            groupTitle = item.groupTitle,
+                            lastPlayedAt = item.lastPlayedAt,
+                        )
+                    },
+                    lastRefreshedAt = playlist.lastRefreshedAt,
+                )
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("保存先を開けませんでした")
+                output.bufferedWriter(Charsets.UTF_8).use { it.write(M3UWriter.write(record)) }
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    context,
+                    it.message ?: "M3Uファイルを保存できませんでした",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
     val isReordering = state.isReordering &&
         playlist?.type == PlaylistType.LOCAL &&
         !isTv
@@ -235,6 +278,19 @@ internal fun PlaylistDetailScreenContent(
                                             ),
                                         )
                                     }
+                                }
+                            }
+                            if (playlist != null) {
+                                IconButton(
+                                    onClick = {
+                                        exportLauncher.launch("${playlist.name}.m3u")
+                                    },
+                                    modifier = Modifier.tvFocusRing(),
+                                ) {
+                                    Icon(
+                                        imageVector = NextIcons.Download,
+                                        contentDescription = "M3Uを書き出し",
+                                    )
                                 }
                             }
                             IconButton(
