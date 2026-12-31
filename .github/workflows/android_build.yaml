@@ -35,7 +35,7 @@ jobs:
       - name: Run Local Tests
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
-        run: ./gradlew test
+        run: ./gradlew test --no-parallel --max-workers=2 --stacktrace
 
       - name: Lint Checks
         run: ./gradlew ktlintCheck
