@@ -56,7 +56,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -73,7 +72,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
-import dev.anilbeesetti.nextplayer.core.model.Playlist
 import dev.anilbeesetti.nextplayer.core.model.PlaylistRecord
 import dev.anilbeesetti.nextplayer.core.model.PlaylistItemRecord
 import dev.anilbeesetti.nextplayer.core.model.PlaylistItem
@@ -288,7 +286,7 @@ internal fun PlaylistDetailScreenContent(
                                     modifier = Modifier.tvFocusRing(),
                                 ) {
                                     Icon(
-                                        imageVector = NextIcons.Download,
+                                        imageVector = NextIcons.FileOpen,
                                         contentDescription = "M3Uを書き出し",
                                     )
                                 }
