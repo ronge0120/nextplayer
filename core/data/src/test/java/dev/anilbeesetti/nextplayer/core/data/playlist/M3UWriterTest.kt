@@ -16,9 +16,21 @@ class M3UWriterTest {
             type = PlaylistType.LOCAL,
             source = null,
             items = listOf(
-                PlaylistItemRecord(id = 2, position = 1, uri = "file:///music/b.mp3"),
-                PlaylistItemRecord(id = 1, position = 0, uri = "file:///music/a.mp3"),
-                PlaylistItemRecord(id = 3, position = 2, uri = "file:///music/a.mp3"),
+                PlaylistItemRecord(
+                    id = 2,
+                    position = 1,
+                    uri = "file:///music/b.mp3",
+                ),
+                PlaylistItemRecord(
+                    id = 1,
+                    position = 0,
+                    uri = "file:///music/a.mp3",
+                ),
+                PlaylistItemRecord(
+                    id = 3,
+                    position = 2,
+                    uri = "file:///music/a.mp3",
+                ),
             ),
             lastRefreshedAt = null,
         )
@@ -60,7 +72,9 @@ class M3UWriterTest {
         assertEquals(
             "#EXTM3U\n" +
                 "#PLAYLIST:Favorites\n" +
-                "#EXTINF:125 tvg-name=\"Song\" tvg-logo=\"https://example.com/logo.png\" group-title=\"J-Pop\",Song\n" +
+                "#EXTINF:125 tvg-name=\"Song\" " +
+                "tvg-logo=\"https://example.com/logo.png\" " +
+                "group-title=\"J-Pop\",Song\n" +
                 "https://example.com/song.mp3\n",
             M3UWriter.write(playlist),
         )
