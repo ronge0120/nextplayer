@@ -35,12 +35,25 @@ object M3UWriter {
         }
     }
 
-    private fun String.toM3UAttribute(): String =
-        replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\r", " ")
-            .replace("\n", " ")
+    private fun String.toM3UAttribute(): String = replace(
+        "\\",
+        "\\\\",
+    ).replace(
+        "\"",
+        "\\\"",
+    ).replace(
+        "\r",
+        " ",
+    ).replace(
+        "\n",
+        " ",
+    )
 
-    private fun String.toM3UValue(): String =
-        replace("\r", " ").replace("\n", " ")
+    private fun String.toM3UValue(): String = replace(
+        "\r",
+        " ",
+    ).replace(
+        "\n",
+        " ",
+    )
 }
