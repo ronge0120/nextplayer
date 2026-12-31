@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.feature.playlist.screens.list
 
 import android.net.Uri
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -82,6 +83,38 @@ internal fun PlaylistListScreenContent(
     onAction: (PlaylistUiAction) -> Unit = {},
     onAddToHomeScreen: ((PlaylistSummary) -> Unit)? = null,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val exportAllLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val payload = state.exportAllPayload
+        if (uri != null && payload != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("保存先を開けませんでした")
+                output.use {
+                    it.write(
+                        Base64.decode(
+                            payload,
+                            Base64.DEFAULT,
+                        ),
+                    )
+                }
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    context,
+                    it.message ?: "書き出しに失敗しました",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+        onAction(PlaylistUiAction.ClearExport)
+    }
+    LaunchedEffect(state.exportAllPayload) {
+        if (state.exportAllPayload != null) {
+            exportAllLauncher.launch("NextPlayer_Playlists.zip")
+        }
+    }
     val openM3UFileLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { onAction(PlaylistUiAction.CreateM3UFile(uri = it)) }
@@ -100,6 +133,20 @@ internal fun PlaylistListScreenContent(
                 title = stringResource(R.string.playlists),
                 fontWeight = FontWeight.Bold,
                 actions = {
+                    val hasPlaylists = (state.playlistsDataState as? DataState.Success)
+                        ?.value?.isNotEmpty() == true
+                    if (hasPlaylists) {
+                        IconButton(
+                            onClick = { onAction(PlaylistUiAction.ExportAll) },
+                            enabled = !state.saveActionState.isRunning,
+                            modifier = Modifier.tvFocusRing(),
+                        ) {
+                            Icon(
+                                imageVector = NextIcons.FileOpen,
+                                contentDescription = "全プレイリストをM3Uで書き出し",
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { onAction(PlaylistUiAction.OnSettingsClick) },
                         modifier = Modifier.tvFocusRing(),

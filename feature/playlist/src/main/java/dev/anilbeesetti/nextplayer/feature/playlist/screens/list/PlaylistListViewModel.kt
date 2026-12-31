@@ -1,12 +1,14 @@
 package dev.anilbeesetti.nextplayer.feature.playlist.screens.list
 
 import android.net.Uri
+import android.util.Base64
 import android.widget.Toast
 import androidx.lifecycle.viewModelScope
 import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UDocumentPermissionManager
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UParser
-import dev.anilbeesetti.nextplayer.core.data.playlist.PersistedM3UGrant
+import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
+import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
 import dev.anilbeesetti.nextplayer.core.media.sync.MediaSynchronizer
 import dev.anilbeesetti.nextplayer.core.model.M3UPlaylist
@@ -16,6 +18,9 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.base.ActionState
 import dev.anilbeesetti.nextplayer.core.ui.base.DataState
 import dev.anilbeesetti.nextplayer.core.ui.base.MviViewModel
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +34,7 @@ import org.koin.core.annotation.KoinViewModel
 @KoinViewModel
 class PlaylistListViewModel(
     private val playlistRepository: PlaylistRepository,
+    private val mediaRepository: MediaRepository,
     private val m3uParser: M3UParser,
     private val documentPermissionManager: M3UDocumentPermissionManager,
     private val mediaSynchronizer: MediaSynchronizer,
@@ -56,6 +62,12 @@ class PlaylistListViewModel(
     override fun onAction(action: PlaylistUiAction) {
         when (action) {
             is PlaylistUiAction.Synchronize -> synchronize()
+
+            is PlaylistUiAction.ExportAll -> exportAll()
+
+            is PlaylistUiAction.ClearExport -> stateInternal.update {
+                it.copy(exportAllPayload = null)
+            }
 
             is PlaylistUiAction.CreateM3UFile -> createM3UFile(action.uri)
 
@@ -116,6 +128,59 @@ class PlaylistListViewModel(
         }
     }
 
+    private fun exportAll() {
+        if (state.value.saveActionState.isRunning) return
+        viewModelScope.launch {
+            stateInternal.update { it.copy(saveActionState = ActionState.Running) }
+            try {
+                val playlists = (state.value.playlistsDataState as? DataState.Success)
+                    ?.value
+                    .orEmpty()
+                val bytes = ByteArrayOutputStream().use { output ->
+                    ZipOutputStream(output).use { zip ->
+                        playlists.forEach { summary ->
+                            val playlist = playlistRepository.getPlaylist(
+                                summary.id,
+                            ) ?: return@forEach
+                            val safeName = playlist.name.map { character ->
+                                if (character in "\\/:*?\"<>|") '_' else character
+                            }.joinToString("").ifBlank { "playlist-${playlist.id}" }
+                            val playlistWithDisplayTitles = playlist.copy(
+                                items = playlist.items.map { item ->
+                                    val title = item.title?.takeIf(String::isNotBlank)
+                                        ?: mediaRepository.getVideoByUri(item.uri)?.displayName
+                                    if (title == null) item else item.copy(title = title)
+                                },
+                            )
+                            zip.putNextEntry(ZipEntry("${playlist.id}_$safeName.m3u"))
+                            zip.write(
+                                M3UWriter.write(playlistWithDisplayTitles)
+                                    .toByteArray(Charsets.UTF_8),
+                            )
+                            zip.closeEntry()
+                        }
+                    }
+                    output.toByteArray()
+                }
+                stateInternal.update {
+                    it.copy(
+                        saveActionState = ActionState.Success,
+                        exportAllPayload = Base64.encodeToString(
+                            bytes,
+                            Base64.NO_WRAP,
+                        ),
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                throw cancellation
+            } catch (error: Throwable) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                showToast(R.string.playlist_save_failed)
+            }
+        }
+    }
+
     private fun synchronize() {
         mediaSynchronizer.startSync()
     }
@@ -123,16 +188,35 @@ class PlaylistListViewModel(
     private fun createM3UFile(uri: Uri) {
         if (linkedCreationJob?.isActive == true) return
         linkedCreationJob = viewModelScope.launch {
-            val grant = documentPermissionManager.acquire(uri = uri).getOrElse {
-                showToast(R.string.m3u_file_permission_failed)
-                return@launch
+            stateInternal.update { it.copy(saveActionState = ActionState.Running) }
+            try {
+                val parsedPlaylist = m3uParser.parseUri(uri = uri).getOrThrow()
+                val playlist = parsedPlaylist.matchLocalVideos(
+                    videos = mediaRepository.fetchVideos(),
+                )
+                require(playlist.items.isNotEmpty()) {
+                    "No M3U entries matched local video names"
+                }
+                val playlistId = playlistRepository.createLocalFromM3U(playlist)
+                stateInternal.update {
+                    it.copy(
+                        creationDialog = PlaylistCreationDialog.NONE,
+                        saveActionState = ActionState.Success,
+                    )
+                }
+                output.openPlaylist(playlistId)
+            } catch (cancellation: CancellationException) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                throw cancellation
+            } catch (error: Throwable) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                val message = error.message?.takeIf(String::isNotBlank)
+                    ?: systemService.getString(R.string.playlist_save_failed)
+                systemService.showToast(
+                    text = message,
+                    duration = Toast.LENGTH_SHORT,
+                )
             }
-            createM3U(
-                type = PlaylistType.M3U_FILE,
-                source = uri.toString(),
-                grant = grant,
-                showInlineError = false,
-            ) { m3uParser.parseUri(uri = uri) }
         }
     }
 
@@ -168,7 +252,6 @@ class PlaylistListViewModel(
     private suspend fun createM3U(
         type: PlaylistType,
         source: String,
-        grant: PersistedM3UGrant? = null,
         showInlineError: Boolean,
         parse: suspend () -> Result<M3UPlaylist>,
     ) {
@@ -188,11 +271,9 @@ class PlaylistListViewModel(
             }
             output.openPlaylist(playlistId)
         } catch (cancellation: CancellationException) {
-            grant?.let(block = documentPermissionManager::release)
             stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
             throw cancellation
         } catch (error: Throwable) {
-            grant?.let(block = documentPermissionManager::release)
             val message = error.message?.takeIf(predicate = String::isNotBlank)
                 ?: systemService.getString(R.string.playlist_save_failed)
             if (showInlineError) {
@@ -215,7 +296,7 @@ class PlaylistListViewModel(
                 }
                 systemService.showToast(
                     text = message,
-                    Toast.LENGTH_SHORT,
+                    duration = Toast.LENGTH_SHORT,
                 )
             }
         }
@@ -299,10 +380,13 @@ data class PlaylistListUiState(
     val creationDialog: PlaylistCreationDialog = PlaylistCreationDialog.NONE,
     val showRenameDialogFor: PlaylistSummary? = null,
     val showDeleteDialogFor: PlaylistSummary? = null,
+    val exportAllPayload: String? = null,
 )
 
 sealed interface PlaylistUiAction {
     data object Synchronize : PlaylistUiAction
+    data object ExportAll : PlaylistUiAction
+    data object ClearExport : PlaylistUiAction
     data class CreateM3UFile(val uri: Uri) : PlaylistUiAction
 
     data object OnSettingsClick : PlaylistUiAction

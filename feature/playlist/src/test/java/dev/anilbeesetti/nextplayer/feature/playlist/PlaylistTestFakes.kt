@@ -35,6 +35,16 @@ internal class FakePlaylistRepository : PlaylistRepository {
 
     override suspend fun create(name: String, videoUris: List<String>): Long = createdId
 
+    override suspend fun createLocalFromM3U(playlist: M3UPlaylist): Long {
+        createM3UCalls += CreateM3UCall(
+            type = PlaylistType.LOCAL,
+            source = "",
+            playlist = playlist,
+        )
+        createM3UFailure?.let { throw it }
+        return createdId
+    }
+
     override suspend fun createM3U(
         type: PlaylistType,
         source: String,
