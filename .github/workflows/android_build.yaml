@@ -1,6 +1,7 @@
 name: Android Build
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main, m3u-export-0.23.0 ]
   pull_request:
