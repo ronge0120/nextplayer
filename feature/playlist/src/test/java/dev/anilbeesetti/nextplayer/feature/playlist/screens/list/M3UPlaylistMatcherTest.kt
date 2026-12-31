@@ -13,21 +13,33 @@ class M3UPlaylistMatcherTest {
         val playlist = M3UPlaylist(
             playlistName = "Imported",
             items = listOf(
-                item(uri = "old/path/second.mp4", title = "Second"),
+                item(
+                    uri = "old/path/second.mp4",
+                    title = "Second",
+                ),
                 item(
                     uri = "old/path/first.mp4",
                     title = "First",
                     tvgLogo = "https://art.example/first.jpg",
                     groupTitle = "Favorites",
                 ),
-                item(uri = "old/path/missing.mp4", title = "Missing"),
+                item(
+                    uri = "old/path/missing.mp4",
+                    title = "Missing",
+                ),
             ),
         )
 
         val matched = playlist.matchLocalVideos(
             videos = listOf(
-                video(uri = "content://local/first", name = "First.mp4"),
-                video(uri = "content://local/second", name = "Second.mp4"),
+                video(
+                    uri = "content://local/first",
+                    name = "First.mp4",
+                ),
+                video(
+                    uri = "content://local/second",
+                    name = "Second.mp4",
+                ),
             ),
         )
 
@@ -39,9 +51,18 @@ class M3UPlaylistMatcherTest {
             listOf("Second", "First"),
             matched.items.map { it.title },
         )
-        assertEquals("https://art.example/first.jpg", matched.items[1].tvgLogo)
-        assertEquals("Favorites", matched.items[1].groupTitle)
-        assertEquals("Imported", matched.playlistName)
+        assertEquals(
+            "https://art.example/first.jpg",
+            matched.items[1].tvgLogo,
+        )
+        assertEquals(
+            "Favorites",
+            matched.items[1].groupTitle,
+        )
+        assertEquals(
+            "Imported",
+            matched.playlistName,
+        )
     }
 
     @Test
@@ -49,34 +70,65 @@ class M3UPlaylistMatcherTest {
         val playlist = M3UPlaylist(
             playlistName = "Imported",
             items = listOf(
-                item(uri = "content://old/duplicate.mp4", title = "Duplicate"),
-                item(uri = "content://local/unique.mp4", title = "Unique"),
+                item(
+                    uri = "content://old/duplicate.mp4",
+                    title = "Duplicate",
+                ),
+                item(
+                    uri = "content://local/unique.mp4",
+                    title = "Unique",
+                ),
             ),
         )
 
         val matched = playlist.matchLocalVideos(
             videos = listOf(
-                video(uri = "content://one/duplicate", name = "Duplicate.mp4"),
-                video(uri = "content://two/duplicate", name = "Duplicate.mp4"),
-                video(uri = "content://different/unique", name = "Different.mp4"),
+                video(
+                    uri = "content://one/duplicate",
+                    name = "Duplicate.mp4",
+                ),
+                video(
+                    uri = "content://two/duplicate",
+                    name = "Duplicate.mp4",
+                ),
+                video(
+                    uri = "content://different/unique",
+                    name = "Different.mp4",
+                ),
             ),
         )
 
-        assertEquals(emptyList<String>(), matched.items.map { it.uri })
+        assertEquals(
+            emptyList<String>(),
+            matched.items.map { it.uri },
+        )
     }
 
     @Test
     fun matchesFullFileNameWhenM3UTitleIncludesExtension() {
         val playlist = M3UPlaylist(
             playlistName = "Imported",
-            items = listOf(item(uri = "old/path/movie.mp4", title = "Movie.mp4")),
+            items = listOf(
+                item(
+                    uri = "old/path/movie.mp4",
+                    title = "Movie.mp4",
+                ),
+            ),
         )
 
         val matched = playlist.matchLocalVideos(
-            videos = listOf(video(uri = "content://local/movie", name = "Movie.mp4")),
+            videos = listOf(
+                video(
+                    uri = "content://local/movie",
+                    name = "Movie.mp4",
+                ),
+            ),
         )
 
-        assertEquals(listOf("content://local/movie"), matched.items.map { it.uri })
+        assertEquals(
+            listOf("content://local/movie"),
+            matched.items.map { it.uri },
+        )
     }
 
     private fun item(
@@ -92,7 +144,10 @@ class M3UPlaylistMatcherTest {
         groupTitle = groupTitle,
     )
 
-    private fun video(uri: String, name: String) = Video(
+    private fun video(
+        uri: String,
+        name: String,
+    ) = Video(
         id = uri.hashCode().toLong(),
         path = "/local/$name",
         uriString = uri,
