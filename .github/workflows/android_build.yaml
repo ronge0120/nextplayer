@@ -2,7 +2,7 @@ name: Android Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, m3u-export-0.23.0 ]
   pull_request:
 concurrency:
   group: build-${{ github.ref }}
