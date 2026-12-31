@@ -53,6 +53,12 @@ class LocalPlaylistRepository(private val playlistDao: PlaylistDao) : PlaylistRe
         )
     }
 
+    override suspend fun createLocalFromM3U(playlist: M3UPlaylist): Long =
+        playlistDao.createLocalM3UPlaylist(
+            name = playlist.playlistName.validatedName(),
+            items = playlist.items.toEntities(),
+        )
+
     override suspend fun replaceM3UItems(playlistId: Long, items: List<M3UPlaylistItem>) {
         playlistDao.replaceM3UItems(
             playlistId = playlistId,
