@@ -1,6 +1,8 @@
 package dev.anilbeesetti.nextplayer.feature.playlist.screens.list
 
 import android.net.Uri
+import android.util.Base64
+import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
 import android.widget.Toast
 import androidx.lifecycle.viewModelScope
 import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
@@ -23,6 +25,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 
@@ -56,6 +61,10 @@ class PlaylistListViewModel(
     override fun onAction(action: PlaylistUiAction) {
         when (action) {
             is PlaylistUiAction.Synchronize -> synchronize()
+
+            is PlaylistUiAction.ExportAll -> exportAll()
+
+            is PlaylistUiAction.ClearExport -> stateInternal.update { it.copy(exportAllPayload = null) }
 
             is PlaylistUiAction.CreateM3UFile -> createM3UFile(action.uri)
 
@@ -113,6 +122,42 @@ class PlaylistListViewModel(
             )
 
             is PlaylistUiAction.Delete -> delete(action.playlistId)
+        }
+    }
+
+    private fun exportAll() {
+        if (state.value.saveActionState.isRunning) return
+        viewModelScope.launch {
+            stateInternal.update { it.copy(saveActionState = ActionState.Running) }
+            try {
+                val playlists = (state.value.playlistsDataState as? DataState.Success)?.value.orEmpty()
+                val bytes = ByteArrayOutputStream().use { output ->
+                    ZipOutputStream(output).use { zip ->
+                        playlists.forEach { summary ->
+                            val playlist = playlistRepository.getPlaylist(summary.id) ?: return@forEach
+                            val safeName = playlist.name.map { character ->
+                                if (character in "\\/:*?\"<>|") '_' else character
+                            }.joinToString("").ifBlank { "playlist-${playlist.id}" }
+                            zip.putNextEntry(ZipEntry("$safeName.m3u"))
+                            zip.write(M3UWriter.write(playlist).toByteArray(Charsets.UTF_8))
+                            zip.closeEntry()
+                        }
+                    }
+                    output.toByteArray()
+                }
+                stateInternal.update {
+                    it.copy(
+                        saveActionState = ActionState.Success,
+                        exportAllPayload = Base64.encodeToString(bytes, Base64.NO_WRAP),
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                throw cancellation
+            } catch (error: Throwable) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                showToast(R.string.playlist_save_failed)
+            }
         }
     }
 
@@ -299,10 +344,13 @@ data class PlaylistListUiState(
     val creationDialog: PlaylistCreationDialog = PlaylistCreationDialog.NONE,
     val showRenameDialogFor: PlaylistSummary? = null,
     val showDeleteDialogFor: PlaylistSummary? = null,
+    val exportAllPayload: String? = null,
 )
 
 sealed interface PlaylistUiAction {
     data object Synchronize : PlaylistUiAction
+    data object ExportAll : PlaylistUiAction
+    data object ClearExport : PlaylistUiAction
     data class CreateM3UFile(val uri: Uri) : PlaylistUiAction
 
     data object OnSettingsClick : PlaylistUiAction
