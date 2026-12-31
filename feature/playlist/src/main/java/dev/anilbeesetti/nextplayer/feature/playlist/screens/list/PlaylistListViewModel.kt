@@ -139,7 +139,7 @@ class PlaylistListViewModel(
                     ZipOutputStream(output).use { zip ->
                         playlists.forEach { summary ->
                             val playlist = playlistRepository.getPlaylist(
-                                playlistId = summary.id,
+                                summary.id,
                             ) ?: return@forEach
                             val safeName = playlist.name.map { character ->
                                 if (character in "\\/:*?\"<>|") '_' else character
