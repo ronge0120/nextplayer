@@ -8,7 +8,6 @@ import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UDocumentPermissionManager
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UParser
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
-import dev.anilbeesetti.nextplayer.core.data.playlist.PersistedM3UGrant
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
 import dev.anilbeesetti.nextplayer.core.media.sync.MediaSynchronizer
@@ -189,16 +188,26 @@ class PlaylistListViewModel(
     private fun createM3UFile(uri: Uri) {
         if (linkedCreationJob?.isActive == true) return
         linkedCreationJob = viewModelScope.launch {
-            val grant = documentPermissionManager.acquire(uri = uri).getOrElse {
-                showToast(R.string.m3u_file_permission_failed)
-                return@launch
+            stateInternal.update { it.copy(saveActionState = ActionState.Running) }
+            try {
+                val playlist = m3uParser.parseUri(uri = uri).getOrThrow()
+                val playlistId = playlistRepository.createLocalFromM3U(playlist)
+                stateInternal.update {
+                    it.copy(
+                        creationDialog = PlaylistCreationDialog.NONE,
+                        saveActionState = ActionState.Success,
+                    )
+                }
+                output.openPlaylist(playlistId)
+            } catch (cancellation: CancellationException) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                throw cancellation
+            } catch (error: Throwable) {
+                stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
+                val message = error.message?.takeIf(String::isNotBlank)
+                    ?: systemService.getString(R.string.playlist_save_failed)
+                systemService.showToast(text = message, Toast.LENGTH_SHORT)
             }
-            createM3U(
-                type = PlaylistType.M3U_FILE,
-                source = uri.toString(),
-                grant = grant,
-                showInlineError = false,
-            ) { m3uParser.parseUri(uri = uri) }
         }
     }
 
@@ -234,7 +243,6 @@ class PlaylistListViewModel(
     private suspend fun createM3U(
         type: PlaylistType,
         source: String,
-        grant: PersistedM3UGrant? = null,
         showInlineError: Boolean,
         parse: suspend () -> Result<M3UPlaylist>,
     ) {
@@ -254,21 +262,16 @@ class PlaylistListViewModel(
             }
             output.openPlaylist(playlistId)
         } catch (cancellation: CancellationException) {
-            grant?.let(block = documentPermissionManager::release)
             stateInternal.update { it.copy(saveActionState = ActionState.Idle) }
             throw cancellation
         } catch (error: Throwable) {
-            grant?.let(block = documentPermissionManager::release)
             val message = error.message?.takeIf(predicate = String::isNotBlank)
                 ?: systemService.getString(R.string.playlist_save_failed)
             if (showInlineError) {
                 stateInternal.update {
                     it.copy(
                         saveActionState = ActionState.Failed(
-                            value = Error(
-                                message,
-                                error,
-                            ),
+                            value = Error(message, error),
                         ),
                     )
                 }
@@ -279,10 +282,7 @@ class PlaylistListViewModel(
                         saveActionState = ActionState.Idle,
                     )
                 }
-                systemService.showToast(
-                    text = message,
-                    Toast.LENGTH_SHORT,
-                )
+                systemService.showToast(text = message, Toast.LENGTH_SHORT)
             }
         }
     }
