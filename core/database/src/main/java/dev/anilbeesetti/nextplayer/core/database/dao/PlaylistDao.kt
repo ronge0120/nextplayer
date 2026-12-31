@@ -114,6 +114,16 @@ interface PlaylistDao {
     }
 
     @Transaction
+    suspend fun createLocalM3UPlaylist(
+        name: String,
+        items: List<PlaylistItemEntity>,
+    ): Long {
+        val playlistId = insertPlaylist(playlist = PlaylistEntity(name = name))
+        insertItems(items.map { it.copy(playlistId = playlistId) })
+        return playlistId
+    }
+
+    @Transaction
     suspend fun replaceM3UItems(
         playlistId: Long,
         items: List<PlaylistItemEntity>,
