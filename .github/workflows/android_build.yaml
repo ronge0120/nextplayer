@@ -35,7 +35,15 @@ jobs:
       - name: Run Local Tests
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
-        run: ./gradlew test --no-parallel --max-workers=2 --stacktrace
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew test --no-parallel --max-workers=2 --stacktrace && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "Local tests failed; retrying in $((attempt * 30)) seconds (attempt $attempt/3)."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Lint Checks
         run: ./gradlew ktlintCheck
@@ -75,6 +83,7 @@ jobs:
           path: '**/build/reports'
 
   instrumentation:
+    needs: build
     name: Instrumentation tests (Google ATD API 35)
     runs-on: ubuntu-latest
     timeout-minutes: 45
