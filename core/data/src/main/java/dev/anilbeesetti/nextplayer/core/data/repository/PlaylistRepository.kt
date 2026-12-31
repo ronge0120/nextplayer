@@ -18,7 +18,7 @@ interface PlaylistRepository {
     suspend fun create(name: String, videoUris: List<String> = emptyList()): Long
 
     suspend fun createM3U(type: PlaylistType, source: String, playlist: M3UPlaylist): Long
-
+\n    suspend fun createLocalFromM3U(playlist: M3UPlaylist): Long\n
     suspend fun replaceM3UItems(playlistId: Long, items: List<M3UPlaylistItem>)
 
     suspend fun rename(playlistId: Long, name: String)
