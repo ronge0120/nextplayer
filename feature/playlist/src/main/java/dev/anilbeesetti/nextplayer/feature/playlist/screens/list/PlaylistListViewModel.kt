@@ -138,7 +138,7 @@ class PlaylistListViewModel(
                             val safeName = playlist.name.map { character ->
                                 if (character in "\\/:*?\"<>|") '_' else character
                             }.joinToString("").ifBlank { "playlist-${playlist.id}" }
-                            zip.putNextEntry(ZipEntry("$safeName.m3u"))
+                            zip.putNextEntry(ZipEntry("${playlist.id}_$safeName.m3u"))
                             zip.write(M3UWriter.write(playlist).toByteArray(Charsets.UTF_8))
                             zip.closeEntry()
                         }
