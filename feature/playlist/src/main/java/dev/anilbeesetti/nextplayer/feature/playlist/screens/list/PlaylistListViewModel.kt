@@ -3,30 +3,30 @@ package dev.anilbeesetti.nextplayer.feature.playlist.screens.list
 import android.net.Uri
 import android.util.Base64
 import android.widget.Toast
-import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
 import androidx.lifecycle.viewModelScope
 import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UDocumentPermissionManager
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UParser
+import dev.anilbeesetti.nextplayer.core.data.playlist.M3UWriter
 import dev.anilbeesetti.nextplayer.core.data.playlist.PersistedM3UGrant
 import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
 import dev.anilbeesetti.nextplayer.core.media.sync.MediaSynchronizer
 import dev.anilbeesetti.nextplayer.core.model.M3UPlaylist
 import dev.anilbeesetti.nextplayer.core.model.PlaylistSummary
 import dev.anilbeesetti.nextplayer.core.model.PlaylistType
-import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.base.ActionState
 import dev.anilbeesetti.nextplayer.core.ui.base.DataState
 import dev.anilbeesetti.nextplayer.core.ui.base.MviViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import dev.anilbeesetti.nextplayer.core.ui.R
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
@@ -64,7 +64,9 @@ class PlaylistListViewModel(
 
             is PlaylistUiAction.ExportAll -> exportAll()
 
-            is PlaylistUiAction.ClearExport -> stateInternal.update { it.copy(exportAllPayload = null) }
+            is PlaylistUiAction.ClearExport -> stateInternal.update {
+                it.copy(exportAllPayload = null)
+            }
 
             is PlaylistUiAction.CreateM3UFile -> createM3UFile(action.uri)
 
@@ -130,11 +132,15 @@ class PlaylistListViewModel(
         viewModelScope.launch {
             stateInternal.update { it.copy(saveActionState = ActionState.Running) }
             try {
-                val playlists = (state.value.playlistsDataState as? DataState.Success)?.value.orEmpty()
+                val playlists = (state.value.playlistsDataState as? DataState.Success)
+                    ?.value
+                    .orEmpty()
                 val bytes = ByteArrayOutputStream().use { output ->
                     ZipOutputStream(output).use { zip ->
                         playlists.forEach { summary ->
-                            val playlist = playlistRepository.getPlaylist(summary.id) ?: return@forEach
+                            val playlist = playlistRepository.getPlaylist(
+                                playlistId = summary.id,
+                            ) ?: return@forEach
                             val safeName = playlist.name.map { character ->
                                 if (character in "\\/:*?\"<>|") '_' else character
                             }.joinToString("").ifBlank { "playlist-${playlist.id}" }
@@ -148,7 +154,10 @@ class PlaylistListViewModel(
                 stateInternal.update {
                     it.copy(
                         saveActionState = ActionState.Success,
-                        exportAllPayload = Base64.encodeToString(bytes, Base64.NO_WRAP),
+                        exportAllPayload = Base64.encodeToString(
+                            bytes,
+                            Base64.NO_WRAP,
+                        ),
                     )
                 }
             } catch (cancellation: CancellationException) {
