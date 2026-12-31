@@ -4,6 +4,7 @@ import android.content.Context
 import com.sun.net.httpserver.HttpServer
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UDocumentPermissionManager
 import dev.anilbeesetti.nextplayer.core.data.playlist.M3UParser
+import dev.anilbeesetti.nextplayer.core.data.repository.fake.FakeMediaRepository
 import dev.anilbeesetti.nextplayer.core.media.sync.MediaSynchronizer
 import dev.anilbeesetti.nextplayer.core.model.PlaylistType
 import dev.anilbeesetti.nextplayer.core.ui.base.ActionState
@@ -34,6 +35,7 @@ class PlaylistListViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var context: Context
     private lateinit var repository: FakePlaylistRepository
+    private lateinit var mediaRepository: FakeMediaRepository
     private lateinit var systemService: FakeSystemService
 
     @Before
@@ -41,6 +43,7 @@ class PlaylistListViewModelTest {
         Dispatchers.setMain(dispatcher = dispatcher)
         context = RuntimeEnvironment.getApplication()
         repository = FakePlaylistRepository()
+        mediaRepository = FakeMediaRepository()
         systemService = FakeSystemService()
     }
 
@@ -138,6 +141,7 @@ class PlaylistListViewModelTest {
 
     private fun viewModel(openedIds: MutableList<Long>) = PlaylistListViewModel(
         playlistRepository = repository,
+        mediaRepository = mediaRepository,
         m3uParser = M3UParser(
             context = context,
             Dispatchers.Unconfined,
