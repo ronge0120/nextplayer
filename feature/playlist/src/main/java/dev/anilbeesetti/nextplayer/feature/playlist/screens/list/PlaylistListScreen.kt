@@ -135,7 +135,7 @@ internal fun PlaylistListScreenContent(
                             modifier = Modifier.tvFocusRing(),
                         ) {
                             Icon(
-                                imageVector = NextIcons.Download,
+                                imageVector = NextIcons.FileOpen,
                                 contentDescription = "全プレイリストをM3Uで書き出し",
                             )
                         }
